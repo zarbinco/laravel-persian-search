@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Require `zarbinco/laravel-persian-core` `^1.0`.
 - Add a maintainer roadmap that separates the intended `v1.1.0` baseline from
   deferred transliteration, mixed-language composition, performance hardening,
   database certification, and research work.

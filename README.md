@@ -7,7 +7,7 @@ Laravel Persian Search provides a portable, document-first search index for Lara
 - PHP `^8.2`
 - Laravel 12 (`illuminate/*` `^12.61.1`) on PHP 8.2+
 - Laravel 13 (`illuminate/*` `^13.12.0`) on PHP 8.3+
-- `zarbinco/laravel-persian-core` `^0.2`
+- `zarbinco/laravel-persian-core` `^1.0`
 
 Laravel 12 requires PHP 8.2 or later and Illuminate 12.61.1 or later within
 Laravel 12. Laravel 13 requires PHP 8.3 or later and Illuminate 13.12.0 or later
@@ -49,6 +49,11 @@ php artisan persian-search:install
 php artisan migrate
 php artisan persian-search:dictionary-build --force
 ```
+
+When upgrading an existing index from Persian Core `0.2` to `1.x`, reindex from
+your original sources and rebuild any enabled correction dictionaries. Core
+`1.x` keeps whitespace-separated numbers such as `۱۴۰۴ ۱۴۰۵` as separate
+tokens. See the [Persian Core upgrade guide](https://github.com/zarbinco/laravel-persian-core/blob/v1.0.0/UPGRADE.md).
 
 Typo, phonetic, and segmentation correction remain independently disabled
 until their corresponding environment flags are configured after a successful
