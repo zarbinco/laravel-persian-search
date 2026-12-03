@@ -217,10 +217,11 @@ final class SearchIndexStorageTest extends TestCase
         $reindex = $this->operationalReindex(StorageProduct::class);
         $this->assertInstanceOf(PendingCommand::class, $reindex);
         $this->assertSame(0, $reindex->run());
-        $this->assertSame(2, SearchDocumentRecord::count());
+        $recordIds = SearchDocumentRecord::query()->orderBy('id')->pluck('id')->all();
+        $this->assertCount(2, $recordIds);
 
         PersianSearch::index(StorageProduct::query()->firstOrFail());
-        $this->assertSame(2, SearchDocumentRecord::count());
+        $this->assertSame($recordIds, SearchDocumentRecord::query()->orderBy('id')->pluck('id')->all());
 
         $this->assertSame(2, PersianSearch::indexManager()->flush(StorageProduct::class));
         $this->assertSame(0, SearchDocumentRecord::count());

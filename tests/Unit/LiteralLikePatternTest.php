@@ -12,7 +12,6 @@ final class LiteralLikePatternTest extends TestCase
     public function test_contains_escapes_only_like_metacharacters(string $input, string $expected): void
     {
         $this->assertSame($expected, LiteralLikePattern::contains($input)->value);
-        $this->assertSame($expected, LiteralLikePattern::contains($input)->value);
     }
 
     /** @return array<string, array{string, string}> */

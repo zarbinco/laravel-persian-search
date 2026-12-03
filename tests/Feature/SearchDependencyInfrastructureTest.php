@@ -502,20 +502,16 @@ final class SearchDependencyInfrastructureTest extends TestCase
             ]),
         );
 
+        $registrations = $registry->registrations();
+
         $this->assertSame(
             ['10', '2', 'A', 'a', 'resolver-02', 'resolver-2'],
             array_map(
                 static fn (SearchDependencyResolverRegistration $registration): string => $registration->key,
-                $registry->registrations(),
+                $registrations,
             ),
         );
-        $this->assertSame(
-            ['10', '2', 'A', 'a', 'resolver-02', 'resolver-2'],
-            array_map(
-                static fn (SearchDependencyResolverRegistration $registration): string => $registration->key,
-                $registry->registrations(),
-            ),
-        );
+        $this->assertSame($registrations, $registry->registrations());
     }
 
     public function test_binary_resolver_order_is_independent_of_configuration_order_and_model_first(): void

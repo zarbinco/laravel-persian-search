@@ -1,5 +1,10 @@
 # Laravel Persian Search
 
+[![Compatibility tests](https://github.com/zarbinco/laravel-persian-search/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/zarbinco/laravel-persian-search/actions/workflows/tests.yml?query=branch%3Amain+event%3Apush)
+[![Latest stable version on Packagist](https://img.shields.io/packagist/v/zarbinco/laravel-persian-search?label=packagist)](https://packagist.org/packages/zarbinco/laravel-persian-search)
+[![Total Packagist downloads](https://img.shields.io/packagist/dt/zarbinco/laravel-persian-search)](https://packagist.org/packages/zarbinco/laravel-persian-search/stats)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Laravel Persian Search provides a portable, document-first search index for Laravel applications. Persian normalization is delegated to `zarbinco/laravel-persian-core`.
 
 ## Requirements

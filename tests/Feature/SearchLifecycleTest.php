@@ -255,20 +255,20 @@ final class SearchLifecycleTest extends TestCase
     {
         DB::beginTransaction();
         $product = LifecycleProduct::create(['title' => 'Pending']);
-        $this->assertSame(0, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
         DB::commit();
-        $this->assertSame('Pending', SearchDocumentRecord::query()->value('title'));
+        $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
 
         DB::beginTransaction();
         $product->update(['title' => 'Rolled back']);
-        $this->assertSame('Pending', SearchDocumentRecord::query()->value('title'));
+        $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
         DB::rollBack();
-        $this->assertSame('Pending', SearchDocumentRecord::query()->value('title'));
+        $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
 
         DB::beginTransaction();
         LifecycleProduct::create(['title' => 'Never indexed']);
         DB::rollBack();
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
     }
 
     public function test_nested_transaction_sync_runs_only_after_outer_commit_and_not_after_outer_rollback(): void
@@ -277,16 +277,16 @@ final class SearchLifecycleTest extends TestCase
         DB::beginTransaction();
         LifecycleProduct::create(['title' => 'Nested commit']);
         DB::commit();
-        $this->assertSame(0, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
         DB::commit();
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
 
         DB::beginTransaction();
         DB::beginTransaction();
         LifecycleProduct::create(['title' => 'Nested rollback']);
         DB::commit();
         DB::rollBack();
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
     }
 
     public function test_after_commit_false_documents_cross_connection_rollback_risk(): void
@@ -307,19 +307,19 @@ final class SearchLifecycleTest extends TestCase
 
         DB::beginTransaction();
         $product->delete();
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         DB::rollBack();
         $product->refresh();
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
 
         DB::transaction(static fn () => $product->delete());
-        $this->assertSame(0, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
 
         DB::transaction(static fn () => $product->restore());
-        $this->assertSame(1, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
 
         DB::transaction(static fn () => $product->forceDelete());
-        $this->assertSame(0, SearchDocumentRecord::count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
     }
 
     public function test_soft_deleted_included_source_is_reloaded_and_replaced(): void
@@ -374,9 +374,9 @@ final class SearchLifecycleTest extends TestCase
         $product->setConnection('lifecycle_source');
         $product->save();
 
-        $this->assertSame(1, SearchDocumentRecord::query()->count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         DB::rollBack();
-        $this->assertSame(1, SearchDocumentRecord::query()->count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
     }
 
     public function test_queue_before_commit_waits_only_for_source_commit_and_survives_unrelated_rollback(): void
@@ -392,12 +392,12 @@ final class SearchLifecycleTest extends TestCase
         $product = new LifecycleProduct(['title' => 'Source boundary']);
         $product->setConnection('lifecycle_source');
         $product->save();
-        $this->assertSame(0, SearchDocumentRecord::query()->count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
 
         $source->commit();
-        $this->assertSame(1, SearchDocumentRecord::query()->count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         DB::rollBack();
-        $this->assertSame(1, SearchDocumentRecord::query()->count());
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
     }
 
     public function test_queue_source_rollback_dispatches_nothing_with_unrelated_transaction_open(): void

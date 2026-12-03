@@ -9,8 +9,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Mockery;
-use Mockery\CompositeExpectation;
 use RuntimeException;
 use Zarbinco\PersianSearch\Exceptions\SearchOperationExecutionException;
 use Zarbinco\PersianSearch\Jobs\SynchronizeEloquentSearchSourceJob;
@@ -131,21 +129,17 @@ final class PartialOperationReportingTest extends TestCase
         $this->assertTrue($unique->acquire($jobs[1]));
 
         $dispatches = 0;
-        $bus = Mockery::mock(BusDispatcher::class);
-        $expectation = $bus->shouldReceive('dispatch');
-        if (! $expectation instanceof CompositeExpectation) {
-            throw new RuntimeException('A dispatch expectation could not be configured.');
-        }
-        $expectation->__call('andReturnUsing', [
-            static function () use (&$dispatches): null {
+        $bus = $this->createMock(BusDispatcher::class);
+        $bus->expects($this->exactly(2))
+            ->method('dispatch')
+            ->willReturnCallback(static function () use (&$dispatches): null {
                 $dispatches++;
                 if ($dispatches === 2) {
                     throw new RuntimeException('queue-password=secret');
                 }
 
                 return null;
-            },
-        ]);
+            });
         app()->instance(BusDispatcher::class, $bus);
         app()->forgetInstance(UniqueSearchLifecycleJobDispatcher::class);
         app()->forgetInstance(SearchLifecycleSynchronizationRouter::class);
@@ -163,7 +157,6 @@ final class PartialOperationReportingTest extends TestCase
             $this->assertSame(1, $report->unprocessed);
             $this->assertStringNotContainsString('secret', $exception->getMessage());
         } finally {
-            $this->assertSame(2, $dispatches);
             $this->assertTrue($unique->acquire($jobs[2]));
             foreach ($jobs as $job) {
                 $unique->release($job);

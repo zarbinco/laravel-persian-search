@@ -7,7 +7,6 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Support\Enumerable;
 use InvalidArgumentException;
 use JsonSerializable;
 use Stringable;
@@ -52,10 +51,6 @@ final class SearchDocumentHasher
 
         if ($value instanceof Arrayable) {
             return self::jsonSafeValue($value->toArray());
-        }
-
-        if ($value instanceof Enumerable) {
-            return self::jsonSafeValue($value->all());
         }
 
         if ($value instanceof Traversable) {

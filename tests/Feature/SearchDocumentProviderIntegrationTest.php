@@ -141,17 +141,17 @@ final class SearchDocumentProviderIntegrationTest extends TestCase
 
         DB::beginTransaction();
         $product = MultiProviderProduct::create(['title' => 'Orange']);
-        $this->assertSame(0, MultiProductProvider::$documentsCalls);
+        $callsBeforeCommit = MultiProductProvider::$documentsCalls;
         Queue::assertNothingPushed();
         DB::commit();
 
-        $this->assertSame(0, MultiProductProvider::$documentsCalls);
+        $callsAfterCommit = MultiProductProvider::$documentsCalls;
         $job = $queue->pushed(SynchronizeEloquentSearchSourceJob::class)->first();
         $this->assertInstanceOf(SynchronizeEloquentSearchSourceJob::class, $job);
         $this->assertSame('catalog:'.$product->getKey(), $job->synchronization->fallbackReference->sourceKey);
         $job->handle(app(EloquentSearchSourceSynchronizer::class));
 
-        $this->assertSame(1, MultiProductProvider::$documentsCalls);
+        $this->assertSame([0, 0, 1], [$callsBeforeCommit, $callsAfterCommit, MultiProductProvider::$documentsCalls]);
         $this->assertSame(['fa', 'en', 'fa'], SearchDocumentRecord::query()->orderBy('id')->pluck('locale')->all());
 
         MultiProductProvider::$emptyOutput = true;
