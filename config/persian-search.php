@@ -59,6 +59,8 @@ return [
     ],
 
     'ranking' => [
+        'partial_matches' => false,
+        'exact_field_precedence' => [],
         'tier_scores' => [
             'exact_title' => 1400,
             'title_prefix' => 1300,

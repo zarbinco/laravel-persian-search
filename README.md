@@ -55,6 +55,25 @@ php artisan migrate
 php artisan persian-search:dictionary-build --force
 ```
 
+### Upgrading from v1.1.1
+
+```bash
+composer require "zarbinco/laravel-persian-search:^1.2"
+```
+
+The v1.2.0 ranking options are opt-in. Existing published and cached
+configuration continues to use the previous title-first behavior without the
+new keys. To enable an option, add its key to the existing `ranking` section in
+`config/persian-search.php`, keep your current tier scores, and refresh the
+Laravel configuration cache if your application uses it. See
+[Professional ranking](#professional-ranking) for the available settings.
+
+The ranking options work with the existing search schema and stored normalized
+fields. The package upgrade from v1.1.1 requires no migration, reindex, or
+dictionary rebuild. Reindex affected documents if your application changes what
+its providers project into searchable fields, such as adding identifiers to
+`normalized_keywords` to take advantage of exact-field precedence.
+
 When upgrading an existing index from Persian Core `0.2` to `1.x`, reindex from
 your original sources and rebuild any enabled correction dictionaries. Core
 `1.x` keeps whitespace-separated numbers such as `۱۴۰۴ ۱۴۰۵` as separate
@@ -64,9 +83,9 @@ Typo, phonetic, and segmentation correction remain independently disabled
 until their corresponding environment flags are configured after a successful
 dictionary build. No SQL or external word list is imported manually.
 
-Real-word contextual correction is also disabled by default. After upgrading,
-publish and run its additive n-gram migration, rebuild the dictionary, inspect
-readiness, and only then enable it.
+Real-word contextual correction is also disabled by default. When setting it
+up for the first time, install its additive n-gram migration if needed,
+rebuild the dictionary, and inspect readiness before enabling it.
 
 The index connection, table, default partition, undefined locale, lifecycle flags, query expansion, limits, and basic ranking settings are configured in `config/persian-search.php`.
 
@@ -813,6 +832,58 @@ All-token matching requires every unique query token; any-token matching records
 the matched count and deterministic integer coverage from 0 through 10,000
 basis points.
 
+Partial-word ranking and exact-field precedence can be enabled independently.
+The shipped `config/persian-search.php` uses these defaults.
+
+```php
+'ranking' => [
+    'partial_matches' => false,
+    'exact_field_precedence' => [],
+],
+```
+
+Existing title-first ranking applies when the keys are omitted. To opt in to
+both options and prioritize exact keyword matches, add these entries to your
+existing ranking configuration.
+
+```php
+'ranking' => [
+    'partial_matches' => true,
+    'exact_field_precedence' => ['normalized_keywords', 'normalized_title'],
+],
+```
+
+Partial matching adds the `token_prefix` and `literal_substring` ranks after
+the existing whole-token ranks of each field. It checks literal evidence in
+the stored normalized text, and a token prefix ranks above a literal infix
+in the same field. For example, `ترمو` can match `ترموستات`, and `Ecod` can
+match `Ecodens`. With partial matching enabled, rank coverage can include query
+tokens verified in additional fields of the same document. The `field` in the
+rank still identifies the strongest matching field.
+
+An exact field match compares the complete normalized field value with the
+complete normalized query. Supply an ordered list of distinct fields chosen
+from `normalized_title`, `normalized_keywords`, `normalized_excerpt`, and
+`normalized_content`. The first configured field has the highest exact-match
+priority. A configured exact match in a non-title field returns `exact_field`
+with its matching field. A title exact match returns `exact_title` and serves
+as the fallback when the title field is omitted from the list. An identifier
+can take exact-match priority when it is the entire normalized keyword value.
+Token, prefix, phrase, and substring matching continue to use the regular
+field order.
+
+Existing custom tier scores remain valid. Both options use the same
+locale-aware normalization as the rest of search, including Persian and Arabic
+letter variants and Persian and Latin digits in Persian-locale text such as
+`CH۴۰` and `ch40`. Mixed queries such as `پکیج CH40` can use evidence from the
+same document. Dictionary, synonyms, spelling, phonetic, and contextual
+correction can all stay disabled.
+
+The `SearchRankTier` enum includes the three new tiers. The legacy
+`SearchRankTier::ordered()` list still defines the configurable tier scores.
+Applications that opt in and handle ranks with an exhaustive `match` should
+handle the new cases returned by their enabled options.
+
 A better semantic tier always wins before query-variant priority. This allows a
 synonym exact-title match to beat an original content match, while the original
 variant wins when both reach the same tier. Document priority is considered only
@@ -842,8 +913,9 @@ foreach (
 }
 ```
 
-Tier scores are validated positive, unique, and strictly descending diagnostics;
-they cannot invert the fixed semantic order. Leading-wildcard substring
+Configured tier scores are validated as positive, unique, and strictly
+descending. Rank ordering follows semantic precedence, with fixed diagnostic
+scores for the two partial ranks. Leading-wildcard substring
 retrieval remains portable but is not generally accelerated by ordinary B-tree
 indexes. Strict candidate limits bound the work without claiming fuzzy, BM25,
 or full-text relevance.

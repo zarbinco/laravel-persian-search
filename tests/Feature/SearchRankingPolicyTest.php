@@ -64,6 +64,29 @@ final class SearchRankingPolicyTest extends TestCase
         ];
     }
 
+    /** @param array<array-key, mixed>|string $value */
+    #[DataProvider('invalidMatchingOptions')]
+    public function test_search_ranking_policy_rejects_invalid_matching_options(string $option, array|string $value): void
+    {
+        config()->set("persian-search.ranking.{$option}", $value);
+
+        $this->expectException(InvalidSearchRankingConfigurationException::class);
+        $this->expectExceptionMessage($option);
+        app(SearchRankingPolicyFactory::class)->make();
+    }
+
+    /** @return array<string, array{string, array<array-key, mixed>|string}> */
+    public static function invalidMatchingOptions(): array
+    {
+        return [
+            'partial mode is a boolean' => ['partial_matches', 'yes'],
+            'precedence is an array' => ['exact_field_precedence', 'normalized_title'],
+            'precedence is a list' => ['exact_field_precedence', ['first' => 'normalized_title']],
+            'no repeated field' => ['exact_field_precedence', ['normalized_title', 'normalized_title']],
+            'no unrecognized field' => ['exact_field_precedence', ['title']],
+        ];
+    }
+
     public function test_invalid_configuration_exception_contains_keys_but_no_search_text(): void
     {
         $scores = SearchRankingPolicyFactory::defaults();

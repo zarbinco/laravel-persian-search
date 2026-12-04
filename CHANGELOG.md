@@ -1,11 +1,28 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
+
+- Add opt-in native token-prefix and literal substring ranking over existing
+  normalized search fields. Whole-token matches stay ahead of partial matches
+  in the same field, and prefixes rank ahead of substrings.
+- Add opt-in precedence for whole-field exact matches. Existing title-first
+  defaults and custom tier scores remain compatible with previously published
+  or cached configuration.
+- Use the existing locale-aware normalization and document index for both
+  options. Upgrading from v1.1.1 requires no package migration, reindex, or
+  correction dictionary rebuild.
+- Include the PHPStan 2.3.7 compatibility fixes from the package base revision.
+
+## 1.1.1
 
 - Require `zarbinco/laravel-persian-core` `^1.0`.
+- Shorten MySQL index names for search dictionaries and contextual n-grams.
 - Add a maintainer roadmap that separates the intended `v1.1.0` baseline from
   deferred transliteration, mixed-language composition, performance hardening,
   database certification, and research work.
+
+## 1.1.0
+
 - Add opt-in multilingual real-word contextual correction for valid dictionary
   terms using bounded symmetric-delete/phonetic candidates, unigram and bigram
   evidence, capped eligible-result comparisons, deterministic confidence and

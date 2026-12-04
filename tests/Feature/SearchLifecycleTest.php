@@ -257,12 +257,15 @@ final class SearchLifecycleTest extends TestCase
         $product = LifecycleProduct::create(['title' => 'Pending']);
         $this->assertDatabaseCount(SearchDocumentRecord::class, 0);
         DB::commit();
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
 
         DB::beginTransaction();
         $product->update(['title' => 'Rolled back']);
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
         DB::rollBack();
+        $this->assertDatabaseCount(SearchDocumentRecord::class, 1);
         $this->assertDatabaseHas(SearchDocumentRecord::class, ['title' => 'Pending']);
 
         DB::beginTransaction();

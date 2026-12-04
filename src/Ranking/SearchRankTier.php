@@ -2,6 +2,8 @@
 
 namespace Zarbinco\PersianSearch\Ranking;
 
+use Zarbinco\PersianSearch\Candidates\SearchDocumentField;
+
 enum SearchRankTier: string
 {
     case ExactTitle = 'exact_title';
@@ -18,16 +20,30 @@ enum SearchRankTier: string
     case ContentPhrase = 'content_phrase';
     case ContentAllTokens = 'content_all_tokens';
     case ContentAnyToken = 'content_any_token';
+    case ExactField = 'exact_field';
+    case TokenPrefix = 'token_prefix';
+    case LiteralSubstring = 'literal_substring';
+
+    public static function anyTokenFor(SearchDocumentField $field): self
+    {
+        return match ($field) {
+            SearchDocumentField::Title => self::TitleAnyToken,
+            SearchDocumentField::Keywords => self::KeywordsAnyToken,
+            SearchDocumentField::Excerpt => self::ExcerptAnyToken,
+            SearchDocumentField::Content => self::ContentAnyToken,
+        };
+    }
 
     /** @return list<self> */
     public static function ordered(): array
     {
-        return self::cases();
+        // Existing callers use this list to build the configured tier scores.
+        return array_slice(self::cases(), 0, 14);
     }
 
     public function precedence(): int
     {
-        foreach (self::ordered() as $position => $tier) {
+        foreach (self::cases() as $position => $tier) {
             if ($tier === $this) {
                 return $position;
             }

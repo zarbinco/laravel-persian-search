@@ -30,6 +30,19 @@ final readonly class SearchRankMatcher
         SearchDocumentTokenMap $fields,
     ): ?SearchRank {
         $queryTokens = $this->uniqueTokens($variant->tokens);
+
+        foreach ($this->policy->exactFieldPrecedence() as $field => $position) {
+            if ($document->getAttribute($field) === $variant->query) {
+                return SearchRank::exactFieldMatch(
+                    $this->policy->scoreFor(SearchRankTier::ExactTitle),
+                    $variant,
+                    SearchDocumentField::from($field),
+                    $queryTokens,
+                    $position,
+                );
+            }
+        }
+
         $title = $document->normalized_title;
 
         if ($title !== null && $title === $variant->query) {
@@ -71,14 +84,117 @@ final readonly class SearchRankMatcher
                 return $this->rank($this->allTokensTier($field), $variant, $field, $matched, count($queryTokens), 10000);
             }
 
+            $tier = SearchRankTier::anyTokenFor($field);
+
+            if ($this->policy->usesPartialMatches()) {
+                $value = $document->getAttribute($field->value);
+
+                if (is_string($value)) {
+                    [$tier, $matched] = $this->matchPartial($tier, $queryTokens, $fieldTokens, $matched, $value);
+                }
+
+                if ($matched !== []) {
+                    $matched = $this->matchAcrossFields($document, $field, $queryTokens, $matched);
+                }
+            }
+
             if ($matched !== []) {
                 $coverage = intdiv(count($matched) * 10000, count($queryTokens));
 
-                return $this->rank($this->anyTokenTier($field), $variant, $field, $matched, count($queryTokens), $coverage);
+                return $this->rank($tier, $variant, $field, $matched, count($queryTokens), $coverage);
             }
         }
 
         return null;
+    }
+
+    /**
+     * @param  list<string>  $queryTokens
+     * @param  list<string>  $fieldTokens
+     * @param  list<string>  $wholeTokens
+     * @return array{SearchRankTier, list<string>}
+     */
+    private function matchPartial(
+        SearchRankTier $wholeTokenTier,
+        array $queryTokens,
+        array $fieldTokens,
+        array $wholeTokens,
+        string $value,
+    ): array {
+        $partialTier = null;
+        $matched = [];
+
+        foreach ($queryTokens as $token) {
+            if (in_array($token, $wholeTokens, true)) {
+                $matched[] = $token;
+
+                continue;
+            }
+
+            if (! str_contains($value, $token)) {
+                continue;
+            }
+
+            $matched[] = $token;
+
+            $partialTier ??= SearchRankTier::TokenPrefix;
+
+            if ($partialTier === SearchRankTier::TokenPrefix && ! $this->hasTokenPrefix($token, $fieldTokens)) {
+                $partialTier = SearchRankTier::LiteralSubstring;
+            }
+        }
+
+        return [$partialTier ?? $wholeTokenTier, $matched];
+    }
+
+    /**
+     * @param  list<string>  $queryTokens
+     * @param  list<string>  $matched
+     * @return list<string>
+     */
+    private function matchAcrossFields(
+        SearchDocumentRecord $document,
+        SearchDocumentField $strongestField,
+        array $queryTokens,
+        array $matched,
+    ): array {
+        if (count($matched) === count($queryTokens)) {
+            return $matched;
+        }
+
+        $matched = array_fill_keys($matched, true);
+
+        foreach (SearchDocumentField::cases() as $field) {
+            if ($field === $strongestField) {
+                continue;
+            }
+
+            $value = $document->getAttribute($field->value);
+
+            if (! is_string($value)) {
+                continue;
+            }
+
+            foreach ($queryTokens as $token) {
+                if (! isset($matched[$token]) && str_contains($value, $token)) {
+                    $matched[$token] = true;
+                }
+            }
+        }
+
+        return array_values(array_filter($queryTokens, static fn (string $token): bool => isset($matched[$token])));
+    }
+
+    /** @param list<string> $fieldTokens */
+    private function hasTokenPrefix(string $token, array $fieldTokens): bool
+    {
+        foreach ($fieldTokens as $fieldToken) {
+            if (str_starts_with($fieldToken, $token)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> */
@@ -174,16 +290,6 @@ final readonly class SearchRankMatcher
             SearchDocumentField::Keywords => SearchRankTier::KeywordsAllTokens,
             SearchDocumentField::Excerpt => SearchRankTier::ExcerptAllTokens,
             SearchDocumentField::Content => SearchRankTier::ContentAllTokens,
-        };
-    }
-
-    private function anyTokenTier(SearchDocumentField $field): SearchRankTier
-    {
-        return match ($field) {
-            SearchDocumentField::Title => SearchRankTier::TitleAnyToken,
-            SearchDocumentField::Keywords => SearchRankTier::KeywordsAnyToken,
-            SearchDocumentField::Excerpt => SearchRankTier::ExcerptAnyToken,
-            SearchDocumentField::Content => SearchRankTier::ContentAnyToken,
         };
     }
 }

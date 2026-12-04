@@ -42,7 +42,7 @@ final readonly class SearchRankedCandidateCollection implements Countable, Itera
         $leftDocument = $left->candidate->document;
         $rightDocument = $right->candidate->document;
 
-        return $left->rank->tier->precedence() <=> $right->rank->tier->precedence()
+        return SearchRank::comparePrecedence($left->rank, $right->rank)
             ?: $right->rank->variant->priority <=> $left->rank->variant->priority
             ?: $right->rank->coverageBasisPoints <=> $left->rank->coverageBasisPoints
             ?: $right->rank->matchedTokenCount <=> $left->rank->matchedTokenCount

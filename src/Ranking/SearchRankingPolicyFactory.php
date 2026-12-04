@@ -21,7 +21,27 @@ final readonly class SearchRankingPolicyFactory
             );
         }
 
-        return new SearchRankingPolicy($scores);
+        $partialMatches = $this->config->get('persian-search.ranking.partial_matches', false);
+
+        if (! is_bool($partialMatches)) {
+            throw InvalidSearchRankingConfigurationException::forValue(
+                'persian-search.ranking.partial_matches',
+                $partialMatches,
+                'must be a boolean',
+            );
+        }
+
+        $exactFields = $this->config->get('persian-search.ranking.exact_field_precedence', []);
+
+        if (! is_array($exactFields)) {
+            throw InvalidSearchRankingConfigurationException::forValue(
+                'persian-search.ranking.exact_field_precedence',
+                $exactFields,
+                'must be an array',
+            );
+        }
+
+        return SearchRankingPolicy::withMatchingOptions($scores, $partialMatches, $exactFields);
     }
 
     /** @return array<string, int> */

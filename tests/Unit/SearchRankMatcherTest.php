@@ -124,6 +124,19 @@ final class SearchRankMatcherTest extends TestCase
         ));
     }
 
+    public function test_partial_matching_does_not_rank_a_document_without_literal_evidence(): void
+    {
+        $matcher = new SearchRankMatcher(
+            new UnicodeSearchTokenizer,
+            SearchRankingPolicy::withMatchingOptions(SearchRankingPolicyFactory::defaults(), true, []),
+        );
+        $record = $this->record(['normalized_title' => 'storage cabinet', 'normalized_content' => 'sheet metal']);
+
+        $rank = $matcher->match($record, $this->variant('thermo', ['thermo']), $matcher->tokenize($record));
+
+        $this->assertNull($rank);
+    }
+
     private function matcher(): SearchRankMatcher
     {
         return new SearchRankMatcher(

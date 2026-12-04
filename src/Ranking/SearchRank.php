@@ -11,6 +11,8 @@ final readonly class SearchRank
     /** @var list<string> */
     public array $matchedTokens;
 
+    private int $exactFieldPosition; // @phpstan-ignore property.uninitializedReadonly (Only configured exact matches carry a position.)
+
     /** @param array<int, mixed> $matchedTokens */
     public function __construct(
         public SearchRankTier $tier,
@@ -49,9 +51,39 @@ final readonly class SearchRank
             throw new InvalidArgumentException('Search rank coverage must be between 0 and 10000 basis points.');
         }
 
-        if ($this->field !== self::fieldFor($this->tier)) {
+        $expectedField = self::fieldFor($this->tier);
+
+        if ($expectedField !== null && $this->field !== $expectedField) {
             throw new InvalidArgumentException('Search rank field does not correspond to its tier.');
         }
+    }
+
+    /** @param list<string> $matchedTokens */
+    public static function exactFieldMatch(
+        int $tierScore,
+        QueryVariant $variant,
+        SearchDocumentField $field,
+        array $matchedTokens,
+        int $position,
+    ): self {
+        if ($position < 0) {
+            throw new InvalidArgumentException('A configured exact field position must be non-negative.');
+        }
+
+        $tokenCount = count($matchedTokens);
+        $rank = new self(
+            $field === SearchDocumentField::Title ? SearchRankTier::ExactTitle : SearchRankTier::ExactField,
+            $tierScore,
+            $variant,
+            $field,
+            $matchedTokens,
+            $tokenCount,
+            $tokenCount,
+            10000,
+        );
+        $rank->exactFieldPosition = $position; // @phpstan-ignore property.readOnlyAssignNotInConstructor (The factory initializes this property once.)
+
+        return $rank;
     }
 
     public function hasFullCoverage(): bool
@@ -61,12 +93,18 @@ final readonly class SearchRank
 
     public static function compare(self $left, self $right): int
     {
-        return $left->tier->precedence() <=> $right->tier->precedence()
+        return self::comparePrecedence($left, $right)
             ?: $right->tierScore <=> $left->tierScore
             ?: $right->variant->priority <=> $left->variant->priority
             ?: $right->coverageBasisPoints <=> $left->coverageBasisPoints
             ?: $right->matchedTokenCount <=> $left->matchedTokenCount
             ?: strcmp($left->variant->fingerprint, $right->variant->fingerprint);
+    }
+
+    public static function comparePrecedence(self $left, self $right): int
+    {
+        return ($left->exactFieldPosition ?? PHP_INT_MAX) <=> ($right->exactFieldPosition ?? PHP_INT_MAX)
+            ?: $left->precedence() <=> $right->precedence();
     }
 
     /** @return array<string, mixed> */
@@ -84,7 +122,17 @@ final readonly class SearchRank
         ];
     }
 
-    private static function fieldFor(SearchRankTier $tier): SearchDocumentField
+    private function precedence(): int
+    {
+        // Reserve two positions after each existing tier for its field's partial matches.
+        return match ($this->tier) {
+            SearchRankTier::TokenPrefix => SearchRankTier::anyTokenFor($this->field)->precedence() * 3 + 1,
+            SearchRankTier::LiteralSubstring => SearchRankTier::anyTokenFor($this->field)->precedence() * 3 + 2,
+            default => $this->tier->precedence() * 3,
+        };
+    }
+
+    private static function fieldFor(SearchRankTier $tier): ?SearchDocumentField
     {
         return match ($tier) {
             SearchRankTier::ExactTitle,
@@ -101,6 +149,9 @@ final readonly class SearchRank
             SearchRankTier::ContentPhrase,
             SearchRankTier::ContentAllTokens,
             SearchRankTier::ContentAnyToken => SearchDocumentField::Content,
+            SearchRankTier::ExactField,
+            SearchRankTier::TokenPrefix,
+            SearchRankTier::LiteralSubstring => null,
         };
     }
 }
