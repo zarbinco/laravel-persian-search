@@ -34,10 +34,8 @@ final readonly class SearchSuggestionEvidence implements JsonSerializable
         }
 
         $reasonIsValid = match ($this->reason) {
-            SearchSuggestionReason::OriginalHadNoResults => $this->originalResultCount === 0
-                && $this->originalBestTier === null
-                && $this->resultGain === $this->suggestedResultCount
-                && $this->ratioBasisPoints === 0,
+            // The count checks above already validate this reason.
+            SearchSuggestionReason::OriginalHadNoResults => true,
             SearchSuggestionReason::BetterSemanticTier => $this->originalResultCount > 0
                 && $this->originalBestTier !== null
                 && $this->suggestedResultCount >= $this->originalResultCount

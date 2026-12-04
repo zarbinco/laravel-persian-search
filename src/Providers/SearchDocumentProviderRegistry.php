@@ -26,13 +26,7 @@ final class SearchDocumentProviderRegistry
     /** @return list<SearchDocumentProvider> */
     public function all(): array
     {
-        $this->initialize();
-
-        if ($this->providers === null) {
-            throw new \LogicException('Search document providers were not initialized.');
-        }
-
-        return $this->providers;
+        return $this->initialize();
     }
 
     public function provider(string $key): SearchDocumentProvider
@@ -114,10 +108,11 @@ final class SearchDocumentProviderRegistry
         );
     }
 
-    private function initialize(): void
+    /** @return list<SearchDocumentProvider> */
+    private function initialize(): array
     {
         if ($this->providers !== null) {
-            return;
+            return $this->providers;
         }
 
         $providers = [];
@@ -162,6 +157,8 @@ final class SearchDocumentProviderRegistry
         $providerKeys[] = $fallbackKey;
         $this->providers = $providers;
         $this->providerKeys = $providerKeys;
+
+        return $providers;
     }
 
     public function keyFor(SearchDocumentProvider $provider): string

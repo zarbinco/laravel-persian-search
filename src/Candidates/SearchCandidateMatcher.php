@@ -26,7 +26,7 @@ final class SearchCandidateMatcher
             }
         }
 
-        if ($matchedFields === [] || $matchedTerms === []) {
+        if ($matchedFields === []) {
             return null;
         }
 
